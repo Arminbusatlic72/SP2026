@@ -45,16 +45,14 @@ header {
 }
 
 .logo-icon {
-    width: 48px;
-    height: 48px;
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    font-weight: 900;
-    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    display: block;
+    object-fit: contain;
+    background: white;
+    padding: 4px;
+    box-shadow: 0 4px 15px rgba(15, 23, 42, 0.45);
 }
 
 h1 {
@@ -313,6 +311,16 @@ tbody tr.qualified {
     border-left: 3px solid #22c55e;
 }
 
+tbody tr.eliminated {
+    background: rgba(239, 68, 68, 0.05);
+    border-left: 3px solid rgba(239, 68, 68, 0.45);
+}
+
+tbody tr.pending {
+    background: rgba(148, 163, 184, 0.05);
+    border-left: 3px solid rgba(148, 163, 184, 0.35);
+}
+
 td {
     padding: 12px 8px;
     font-size: 14px;
@@ -443,6 +451,12 @@ td.rank.qualified {
     cursor: not-allowed;
 }
 
+.knockout-score-input {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+}
+
 .match-date {
     font-size: 11px;
     color: #64748b;
@@ -494,6 +508,55 @@ td.rank.qualified {
     color: #22c55e;
 }
 
+.penalty-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(71, 85, 105, 0.35);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.penalty-select {
+    min-width: 0;
+    flex: 1;
+    max-width: 220px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(71, 85, 105, 0.6);
+    border-radius: 6px;
+    color: white;
+    padding: 8px 10px;
+    font-weight: 600;
+}
+
+.penalty-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-left: 6px;
+    border-radius: 999px;
+    background: #eab308;
+    color: #0f172a;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.tiebreaker-note {
+    display: inline-flex;
+    margin-left: 8px;
+    color: #fbbf24;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 .divider {
     height: 1px;
     background: rgba(71, 85, 105, 0.5);
@@ -533,15 +596,88 @@ td.rank.qualified {
     background: linear-gradient(135deg, #a16207 0%, #854d0e 100%);
 }
 
+.results-card {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    border-left: 4px solid #22c55e;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+}
+
+.results-title {
+    font-size: 18px;
+    margin-bottom: 12px;
+}
+
+.results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    color: #cbd5e1;
+}
+
+.medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.18);
+    color: #93c5fd;
+    font-weight: 800;
+}
+
+.modal {
+    width: min(460px, calc(100vw - 32px));
+    border: none;
+    border-radius: 12px;
+    padding: 0;
+    background: transparent;
+    color: #e2e8f0;
+}
+
+.modal::backdrop {
+    background: rgba(2, 6, 23, 0.72);
+}
+
+.modal-card {
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.modal-title {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+.modal-text {
+    color: #cbd5e1;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 @media (max-width: 640px) {
     h1 {
         font-size: 20px;
     }
 
     .logo-icon {
-        width: 40px;
-        height: 40px;
-        font-size: 20px;
+        width: 44px;
+        height: 44px;
+        padding: 3px;
     }
 
     .score-input {

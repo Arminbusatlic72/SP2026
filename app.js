@@ -1,6 +1,21 @@
 const STORAGE_KEY = 'worldcup2026_hr_v3';
 const GROUP_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
 const DEFAULT_GROUPS = {
+    A: ['Mexico', 'South Africa', 'South Korea', 'Czechia'],
+    B: ['Canada', 'Bosnia and Herzegovina', 'Qatar', 'Switzerland'],
+    C: ['Brazil', 'Morocco', 'Haiti', 'Scotland'],
+    D: ['United States', 'Paraguay', 'Australia', 'Türkiye'],
+    E: ['Germany', 'Curaçao', "Côte d'Ivoire", 'Ecuador'],
+    F: ['Netherlands', 'Japan', 'Sweden', 'Tunisia'],
+    G: ['Belgium', 'Egypt', 'Iran', 'New Zealand'],
+    H: ['Spain', 'Cabo Verde', 'Saudi Arabia', 'Uruguay'],
+    I: ['France', 'Senegal', 'Iraq', 'Norway'],
+    J: ['Argentina', 'Algeria', 'Austria', 'Jordan'],
+    K: ['Portugal', 'DR Congo', 'Uzbekistan', 'Colombia'],
+    L: ['England', 'Croatia', 'Ghana', 'Panama']
+};
+
+const LEGACY_DEFAULT_GROUPS = {
     A: ['Meksiko', 'Tim A2', 'Tim A3', 'Tim A4'],
     B: ['Kanada', 'Tim B2', 'Tim B3', 'Tim B4'],
     C: ['SAD', 'Tim C2', 'Tim C3', 'Tim C4'],
@@ -62,8 +77,12 @@ function createGroup(groupKey, teams) {
     };
 }
 
+function createKnockoutMatch() {
+    return { team1: null, team2: null, score1: null, score2: null, penaltyWinner: null };
+}
+
 function createKnockoutStage(length) {
-    return Array.from({ length }, () => ({ team1: null, team2: null, score1: null, score2: null }));
+    return Array.from({ length }, createKnockoutMatch);
 }
 
 function createInitialState() {
@@ -79,8 +98,8 @@ function createInitialState() {
             round16: createKnockoutStage(8),
             quarter: createKnockoutStage(4),
             semi: createKnockoutStage(2),
-            final: { team1: null, team2: null, score1: null, score2: null },
-            thirdPlace: { team1: null, team2: null, score1: null, score2: null }
+            final: createKnockoutMatch(),
+            thirdPlace: createKnockoutMatch()
         }
     };
 }
@@ -112,9 +131,17 @@ function normalizeScore(value) {
     return Number.isInteger(number) && number >= 0 ? number : null;
 }
 
+function normalizeTeamName(label, name, index) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed || trimmed === LEGACY_DEFAULT_GROUPS[label][index]) {
+        return DEFAULT_GROUPS[label][index];
+    }
+    return trimmed;
+}
+
 function normalizeGroup(label, savedGroup) {
     const teams = Array.isArray(savedGroup?.teams) && savedGroup.teams.length === 4
-        ? savedGroup.teams.map(name => String(name || '').trim() || DEFAULT_GROUPS[label][0])
+        ? savedGroup.teams.map((name, index) => normalizeTeamName(label, name, index))
         : DEFAULT_GROUPS[label];
 
     const group = createGroup(label, teams);
@@ -130,11 +157,16 @@ function normalizeGroup(label, savedGroup) {
 }
 
 function normalizeKnockoutMatch(savedMatch) {
+    const team1 = savedMatch?.team1 || null;
+    const team2 = savedMatch?.team2 || null;
+    const penaltyWinner = savedMatch?.penaltyWinner;
+
     return {
-        team1: savedMatch?.team1 || null,
-        team2: savedMatch?.team2 || null,
+        team1,
+        team2,
         score1: normalizeScore(savedMatch?.score1),
-        score2: normalizeScore(savedMatch?.score2)
+        score2: normalizeScore(savedMatch?.score2),
+        penaltyWinner: penaltyWinner === team1 || penaltyWinner === team2 ? penaltyWinner : null
     };
 }
 
@@ -247,22 +279,34 @@ function calculateStandings(label) {
         if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
         return a.team.localeCompare(b.team, 'hr');
     });
+
+    state.groups[label].standings.forEach((row, index, rows) => {
+        row.tiebreakerTbd = rows.some((other, otherIndex) => {
+            return otherIndex !== index
+                && other.points === row.points
+                && other.goalDiff === row.goalDiff
+                && other.goalsFor === row.goalsFor;
+        });
+    });
 }
 
-function getBestThirdPlaces() {
+function getAllThirdPlaces() {
     const thirdPlaces = [];
 
     GROUP_LABELS.forEach(label => {
         calculateStandings(label);
         const standings = state.groups[label].standings;
         const third = standings[2];
-        if (third && third.played === 3) {
+        if (third) {
             thirdPlaces.push({
                 group: label,
                 team: third.team,
+                played: third.played,
                 points: third.points,
                 goalDiff: third.goalDiff,
-                goalsFor: third.goalsFor
+                goalsFor: third.goalsFor,
+                fairPlay: 0,
+                fifaRanking: 0
             });
         }
     });
@@ -271,8 +315,16 @@ function getBestThirdPlaces() {
         if (b.points !== a.points) return b.points - a.points;
         if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff;
         if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
+        if (b.fairPlay !== a.fairPlay) return b.fairPlay - a.fairPlay;
+        if (a.fifaRanking !== b.fifaRanking) return a.fifaRanking - b.fifaRanking;
         return a.team.localeCompare(b.team, 'hr');
-    }).slice(0, 8);
+    });
+}
+
+function getBestThirdPlaces() {
+    return getAllThirdPlaces()
+        .filter(team => team.played === 3)
+        .slice(0, 8);
 }
 
 function getQualifiedGroups() {
@@ -301,9 +353,13 @@ function setMatchTeams(match, team1, team2) {
     if (changed) {
         match.score1 = null;
         match.score2 = null;
+        match.penaltyWinner = null;
     }
     match.team1 = team1;
     match.team2 = team2;
+    if (match.penaltyWinner !== team1 && match.penaltyWinner !== team2) {
+        match.penaltyWinner = null;
+    }
 }
 
 function clearKnockoutStage(stage) {
@@ -325,7 +381,6 @@ function assignRound32() {
 
     round32.forEach((match, index) => {
         const assignment = ROUND32_ASSIGNMENTS[index];
-        const team1 = qualified[assignment.team1[0]] && assignment.team1.length === 2 ? qualified[assignment.team1[0]].first : null;
         let resolvedTeam1 = null;
         let resolvedTeam2 = null;
 
@@ -357,12 +412,26 @@ function assignRound32() {
 
 function resolveWinner(match) {
     if (!match.team1 || !match.team2 || match.score1 === null || match.score2 === null) return null;
+    if (match.penaltyWinner === match.team1 || match.penaltyWinner === match.team2) return match.penaltyWinner;
     const score1 = normalizeScore(match.score1);
     const score2 = normalizeScore(match.score2);
     if (score1 === null || score2 === null) return null;
     if (score1 > score2) return match.team1;
     if (score2 > score1) return match.team2;
     return null;
+}
+
+function isDrawnKnockoutMatch(match) {
+    if (!match.team1 || !match.team2 || match.score1 === null || match.score2 === null) return false;
+    const score1 = normalizeScore(match.score1);
+    const score2 = normalizeScore(match.score2);
+    return score1 !== null && score2 !== null && score1 === score2;
+}
+
+function getLoser(match) {
+    const winner = resolveWinner(match);
+    if (!winner) return null;
+    return winner === match.team1 ? match.team2 : match.team1;
 }
 
 function propagateStage(sourceStage, targetStage) {
@@ -384,9 +453,9 @@ function propagateSemifinals() {
     const thirdPlace = state.knockout.thirdPlace;
 
     const winnerA = resolveWinner(semiA);
-    const loserA = winnerA === semiA.team1 ? semiA.team2 : winnerA === semiA.team2 ? semiA.team1 : null;
+    const loserA = getLoser(semiA);
     const winnerB = resolveWinner(semiB);
-    const loserB = winnerB === semiB.team1 ? semiB.team2 : winnerB === semiB.team2 ? semiB.team1 : null;
+    const loserB = getLoser(semiB);
 
     setMatchTeams(final, winnerA, winnerB);
     setMatchTeams(thirdPlace, loserA, loserB);
@@ -467,7 +536,10 @@ function renderGroups() {
                         ${group.standings.map((row, rowIndex) => `
                             <tr class="${rowIndex < 2 ? 'qualified' : ''}">
                                 <td class="rank ${rowIndex < 2 ? 'qualified' : ''}">${rowIndex + 1}</td>
-                                <td class="bold">${escapeHtml(row.team)}</td>
+                                <td class="bold">
+                                    ${escapeHtml(row.team)}
+                                    ${row.tiebreakerTbd ? '<span class="tiebreaker-note">⚠️ Tiebreaker TBD</span>' : ''}
+                                </td>
                                 <td class="center text-slate">${row.played}</td>
                                 <td class="center text-green">${row.wins}</td>
                                 <td class="center text-yellow">${row.draws}</td>
@@ -497,6 +569,7 @@ function renderGroups() {
                                     data-match="${matchIdx}"
                                     data-team="1"
                                     value="${match.score1 !== null ? match.score1 : ''}"
+                                    aria-label="Rezultat za ${escapeHtml(match.team1)} protiv ${escapeHtml(match.team2)}"
                                     placeholder="-"
                                 />
                                 <span style="color: #64748b; font-weight: 700;">:</span>
@@ -509,6 +582,7 @@ function renderGroups() {
                                     data-match="${matchIdx}"
                                     data-team="2"
                                     value="${match.score2 !== null ? match.score2 : ''}"
+                                    aria-label="Rezultat za ${escapeHtml(match.team2)} protiv ${escapeHtml(match.team1)}"
                                     placeholder="-"
                                 />
                             </div>
@@ -528,42 +602,64 @@ function renderKnockoutMatch(match, stage, index) {
     const hasTeams = Boolean(match.team1 && match.team2);
     const winner = resolveWinner(match);
     const matchClass = winner ? 'match knockout-match winner' : 'match knockout-match';
+    const showPenalties = hasTeams && isDrawnKnockoutMatch(match);
 
     return `
         <div class="${matchClass}">
             <div class="team-row ${winner === match.team1 ? 'winner' : ''}">
-                <span class="team-name ${!match.team1 ? 'tbd' : ''}">${escapeHtml(match.team1 || 'TBD')}</span>
+                <span class="team-name ${!match.team1 ? 'tbd' : ''}">
+                    ${escapeHtml(match.team1 || 'TBD')}
+                    ${match.penaltyWinner === match.team1 ? '<span class="penalty-badge">P</span>' : ''}
+                </span>
                 <input
                     type="number"
                     min="0"
                     max="99"
-                    class="score-input"
-                    style="width: 40px; height: 40px; font-size: 16px;"
+                    class="score-input knockout-score-input"
                     data-stage="${stage}"
                     data-index="${index}"
                     data-team="1"
                     value="${match.score1 !== null ? match.score1 : ''}"
                     ${!hasTeams ? 'disabled' : ''}
+                    aria-label="Rezultat za ${escapeHtml(match.team1 || 'TBD')} protiv ${escapeHtml(match.team2 || 'TBD')}"
                     placeholder="-"
                 />
             </div>
             <div class="divider"></div>
             <div class="team-row ${winner === match.team2 ? 'winner' : ''}">
-                <span class="team-name ${!match.team2 ? 'tbd' : ''}">${escapeHtml(match.team2 || 'TBD')}</span>
+                <span class="team-name ${!match.team2 ? 'tbd' : ''}">
+                    ${escapeHtml(match.team2 || 'TBD')}
+                    ${match.penaltyWinner === match.team2 ? '<span class="penalty-badge">P</span>' : ''}
+                </span>
                 <input
                     type="number"
                     min="0"
                     max="99"
-                    class="score-input"
-                    style="width: 40px; height: 40px; font-size: 16px;"
+                    class="score-input knockout-score-input"
                     data-stage="${stage}"
                     data-index="${index}"
                     data-team="2"
                     value="${match.score2 !== null ? match.score2 : ''}"
                     ${!hasTeams ? 'disabled' : ''}
+                    aria-label="Rezultat za ${escapeHtml(match.team2 || 'TBD')} protiv ${escapeHtml(match.team1 || 'TBD')}"
                     placeholder="-"
                 />
             </div>
+            ${showPenalties ? `
+                <label class="penalty-row">
+                    <span>Penali</span>
+                    <select
+                        class="penalty-select"
+                        data-stage="${stage}"
+                        data-index="${index}"
+                        aria-label="Pobjednik nakon penala za ${escapeHtml(match.team1)} protiv ${escapeHtml(match.team2)}"
+                    >
+                        <option value="">Odaberite pobjednika</option>
+                        <option value="${escapeHtml(match.team1)}" ${match.penaltyWinner === match.team1 ? 'selected' : ''}>${escapeHtml(match.team1)}</option>
+                        <option value="${escapeHtml(match.team2)}" ${match.penaltyWinner === match.team2 ? 'selected' : ''}>${escapeHtml(match.team2)}</option>
+                    </select>
+                </label>
+            ` : ''}
         </div>
     `;
 }
@@ -575,6 +671,87 @@ function renderKnockout() {
     document.getElementById('semiContainer').innerHTML = state.knockout.semi.map((match, idx) => renderKnockoutMatch(match, 'semi', idx)).join('');
     document.getElementById('finalContainer').innerHTML = renderKnockoutMatch(state.knockout.final, 'final', 0);
     document.getElementById('thirdPlaceContainer').innerHTML = renderKnockoutMatch(state.knockout.thirdPlace, 'thirdPlace', 0);
+}
+
+function renderBestThirdPlaces() {
+    const container = document.getElementById('bestThirdPlaceContainer');
+    const thirdPlaces = getAllThirdPlaces();
+
+    container.innerHTML = `
+        <section class="card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <span class="badge">3</span>
+                    Najbolje treceplasirane momcadi
+                </h2>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Grupa</th>
+                            <th>Momcad</th>
+                            <th class="center">U</th>
+                            <th class="center">Bod</th>
+                            <th class="center">GR</th>
+                            <th class="center">DG</th>
+                            <th class="center">Fair play</th>
+                            <th class="center">FIFA ranking</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${thirdPlaces.map((row, index) => {
+                            const qualified = index < 8 && row.played === 3;
+                            const pending = row.played < 3;
+                            return `
+                                <tr class="${pending ? 'pending' : qualified ? 'qualified' : 'eliminated'}">
+                                    <td class="rank ${qualified ? 'qualified' : ''}">${index + 1}</td>
+                                    <td>${row.group}</td>
+                                    <td class="bold">${escapeHtml(row.team)}</td>
+                                    <td class="center text-slate">${row.played}</td>
+                                    <td class="center bold">${row.points}</td>
+                                    <td class="center ${row.goalDiff >= 0 ? 'text-green' : 'text-red'}">${row.goalDiff >= 0 ? '+' : ''}${row.goalDiff}</td>
+                                    <td class="center">${row.goalsFor}</td>
+                                    <td class="center">${row.fairPlay}</td>
+                                    <td class="center">${row.fifaRanking}</td>
+                                    <td>${pending ? 'Ceka rezultate' : qualified ? 'Prolazi' : 'Ispada'}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    `;
+}
+
+function renderTournamentResults() {
+    const container = document.getElementById('tournamentResultsContainer');
+    const final = state.knockout.final;
+    const thirdPlace = state.knockout.thirdPlace;
+    const champion = resolveWinner(final);
+    const runnerUp = getLoser(final);
+    const bronze = resolveWinner(thirdPlace);
+    const fourth = getLoser(thirdPlace);
+
+    if (!champion || !runnerUp || !bronze || !fourth) {
+        container.innerHTML = '';
+        return;
+    }
+
+    container.innerHTML = `
+        <section class="results-card">
+            <h2 class="results-title">Rezultati turnira</h2>
+            <div class="results-grid">
+                <div><span class="medal">🥇</span><strong>Champion:</strong> ${escapeHtml(champion)}</div>
+                <div><span class="medal">🥈</span><strong>Runner-up:</strong> ${escapeHtml(runnerUp)}</div>
+                <div><span class="medal">🥉</span><strong>Third place:</strong> ${escapeHtml(bronze)}</div>
+                <div><span class="medal">4.</span><strong>Cetvrto mjesto:</strong> ${escapeHtml(fourth)}</div>
+            </div>
+        </section>
+    `;
 }
 
 function escapeHtml(value) {
@@ -609,19 +786,29 @@ function toggleGroupEdit(group) {
 }
 
 function saveGroupEdit(group) {
+    const oldNames = [...state.groups[group].teams];
     const names = pendingNames[group].map((name, index) => {
         const trimmed = String(name || '').trim();
         return trimmed || DEFAULT_GROUPS[group][index];
     });
+    const renamedTeams = oldNames.reduce((acc, oldName, index) => {
+        acc[oldName] = names[index];
+        return acc;
+    }, {});
 
     state.groups[group].teams = names;
-    state.groups[group] = createGroup(group, names);
+    state.groups[group].matches.forEach(match => {
+        match.team1 = renamedTeams[match.team1] || match.team1;
+        match.team2 = renamedTeams[match.team2] || match.team2;
+    });
     editingGroups[group] = false;
     delete pendingNames[group];
     saveState();
     updateKnockoutBrackets();
     renderGroups();
+    renderBestThirdPlaces();
     renderKnockout();
+    renderTournamentResults();
 }
 
 function cancelGroupEdit(group) {
@@ -684,9 +871,15 @@ function handleKnockoutInput(event) {
 }
 
 function handleKnockoutChange(event) {
-    const input = event.target;
-    if (!input.matches('.score-input') || !input.dataset.stage) return;
-    updateScore(input);
+    const target = event.target;
+    if (target.matches('.score-input') && target.dataset.stage) {
+        updateScore(target);
+        return;
+    }
+
+    if (target.matches('.penalty-select') && target.dataset.stage) {
+        updatePenaltyWinner(target);
+    }
 }
 
 function scheduleScoreUpdate(input) {
@@ -713,7 +906,9 @@ function updateScore(input) {
         saveState();
         updateKnockoutBrackets();
         renderGroups();
+        renderBestThirdPlaces();
         renderKnockout();
+        renderTournamentResults();
         return;
     }
 
@@ -726,9 +921,28 @@ function updateScore(input) {
 
     if (!target) return;
     target[team === '1' ? 'score1' : 'score2'] = value;
+    if (!isDrawnKnockoutMatch(target)) {
+        target.penaltyWinner = null;
+    }
     saveState();
     updateKnockoutBrackets();
     renderKnockout();
+    renderTournamentResults();
+}
+
+function updatePenaltyWinner(input) {
+    const stage = input.dataset.stage;
+    const index = Number(input.dataset.index);
+    const target = stage === 'final' || stage === 'thirdPlace'
+        ? state.knockout[stage]
+        : state.knockout[stage][index];
+
+    if (!target || !isDrawnKnockoutMatch(target)) return;
+    target.penaltyWinner = input.value === target.team1 || input.value === target.team2 ? input.value : null;
+    saveState();
+    updateKnockoutBrackets();
+    renderKnockout();
+    renderTournamentResults();
 }
 
 function handleTabClick(event) {
@@ -736,15 +950,27 @@ function handleTabClick(event) {
     const phase = button.dataset.phase;
     if (!phase) return;
 
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+    });
     button.classList.add('active');
+    button.setAttribute('aria-selected', 'true');
 
     document.querySelectorAll('.phase-content').forEach(content => content.classList.remove('active'));
     document.getElementById(`${phase}Phase`).classList.add('active');
 }
 
 function handleReset() {
-    if (!confirm('Jeste li sigurni da želite resetirati sve rezultate i postavke?')) return;
+    const dialog = document.getElementById('resetDialog');
+    if (dialog?.showModal) {
+        dialog.showModal();
+        return;
+    }
+    resetState();
+}
+
+function resetState() {
     localStorage.removeItem(STORAGE_KEY);
     state = createInitialState();
     Object.keys(editingGroups).forEach(key => delete editingGroups[key]);
@@ -800,9 +1026,16 @@ function attachEventListeners() {
     document.getElementById('knockoutPhase').addEventListener('input', handleKnockoutInput);
     document.getElementById('knockoutPhase').addEventListener('change', handleKnockoutChange);
 
-    document.querySelectorAll('.tab-btn').forEach(button => button.addEventListener('click', handleTabClick));
+    document.querySelectorAll('.tab-btn').forEach(button => {
+        button.addEventListener('click', handleTabClick);
+        button.setAttribute('aria-selected', button.classList.contains('active') ? 'true' : 'false');
+    });
 
     document.getElementById('resetBtn').addEventListener('click', handleReset);
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        document.getElementById('resetDialog').close();
+        resetState();
+    });
     document.getElementById('exportBtn').addEventListener('click', exportState);
     document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
     document.getElementById('importFile').addEventListener('change', handleFileImport);
@@ -813,7 +1046,9 @@ function init() {
     GROUP_LABELS.forEach(label => calculateStandings(label));
     updateKnockoutBrackets();
     renderGroups();
+    renderBestThirdPlaces();
     renderKnockout();
+    renderTournamentResults();
 }
 
 attachEventListeners();
