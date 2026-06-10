@@ -1,30 +1,30 @@
 <!DOCTYPE html>
-<html lang="hr">
+<html lang="bs">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Svjetsko Prvenstvo 2026 - Raspored i Rezultati</title>
+<title>Svjetsko prvenstvo 2026 - Raspored i rezultati</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+    <div class="top-banner">
+        <picture>
+            <source media="(max-width: 640px)" srcset="logo-mob.jpeg">
+            <img src="logo.jpeg" alt="Logo Svjetskog prvenstva 2026">
+        </picture>
+    </div>
+
     <header>
         <div class="container">
             <div class="header-content">
-                <div class="logo">
-                    <img class="logo-icon" src="fifawclogo.jpg" alt="FIFA World Cup 2026 logo">
-                    <div>
-                        <h1>Svjetsko Prvenstvo 2026</h1>
-                        <div class="subtitle">Raspored i Rezultati</div>
-                    </div>
+                <div class="app-title">
+                    SP 2026 Tracker
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                    <button id="exportBtn" class="btn btn-secondary">Exportiraj JSON</button>
-                    <button id="importBtn" class="btn btn-secondary">Uvezi JSON</button>
                     <button id="resetBtn" class="btn btn-danger">
                         <span>↻</span>
-                        <span>Resetiraj sve</span>
+                        <span>Poništi sve</span>
                     </button>
-                    <input id="importFile" type="file" accept=".json,application/json" style="display:none;">
                 </div>
             </div>
         </div>
@@ -34,9 +34,9 @@
         <div class="notice">
             <div class="notice-icon">i</div>
             <div class="notice-text">
-                <strong>Format 2026:</strong> 48 reprezentacija u 12 grupa po 4 tima. Dvije prvoplasirane iz svake grupe + 8 najboljih trećeplasiranih idu u 1/16 finala.
+                <strong>Format 2026:</strong> 48 reprezentacija u 12 grupa po 4 ekipe. Dvije prvoplasirane iz svake grupe + 8 najboljih trećeplasiranih idu u šesnaestinu finala.
                 <br><br>
-                <strong>Turnir:</strong> 11.06.2026 - 19.07.2026. Otvaranje: Meksiko protiv Južne Afrike, 11.06.2026, Estadio Azteca, Mexico City.
+                <strong>Turnir:</strong> 11.06.2026 - 19.07.2026. Otvaranje: Meksiko protiv Južne Afrike, 11.06.2026, Estadio Azteca, Grad Meksiko.
             </div>
         </div>
 
@@ -110,18 +110,18 @@
 
     <dialog id="resetDialog" class="modal">
         <form method="dialog" class="modal-card">
-            <h2 class="modal-title">Resetirati turnir?</h2>
-            <p class="modal-text">Ova akcija briše sve unesene rezultate, izmjene momčadi i spremljene podatke iz ovog preglednika.</p>
+            <h2 class="modal-title">Poništiti turnir?</h2>
+            <p class="modal-text">Ova akcija briše sve unesene rezultate, izmjene ekipa i spremljene podatke iz ovog preglednika.</p>
             <div class="modal-actions">
                 <button value="cancel" class="btn btn-secondary" type="submit">Odustani</button>
-                <button id="confirmResetBtn" value="reset" class="btn btn-danger" type="button">Resetiraj sve</button>
+                <button id="confirmResetBtn" value="reset" class="btn btn-danger" type="button">Poništi sve</button>
             </div>
         </form>
     </dialog>
 
     <footer>
         <div class="container">
-            <div class="footer-text">Svjetsko Prvenstvo 2026 - Službeni raspored i praćenje rezultata</div>
+            <div class="footer-text">Svjetsko prvenstvo 2026 - raspored i praćenje rezultata</div>
             <div class="footer-note">Podaci se spremaju lokalno u vašem pregledniku</div>
         </div>
     </footer>

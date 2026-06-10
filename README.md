@@ -1,21 +1,21 @@
 # SP2026
 
-A World Cup 2026 group stage and knockout phase tracker built as a single-page app.
+Aplikacija za praćenje grupne i eliminacione faze Svjetskog prvenstva 2026, napravljena kao jednostranična aplikacija.
 
-## Features
+## Funkcionalnosti
 
-- Editable placeholder teams for FIFA World Cup 2026 groups A–L
-- Live group standings calculation based on match scores
-- Knockout bracket propagation from match results
-- Local storage persistence
-- Export/import state as JSON
+- Uređivanje ekipa za grupe A-L
+- Automatski obračun tabela na osnovu unesenih rezultata
+- Automatsko popunjavanje eliminacione faze na osnovu rezultata
+- Podrška za pobjednika nakon penala
+- Čuvanje podataka u lokalnoj memoriji preglednika
 
-## Files
+## Fajlovi
 
-- `SP2026.html` — main page shell
-- `styles.css` — styling for the app UI
-- `app.js` — core app logic and rendering
+- `SP2026.html` - glavna struktura stranice
+- `styles.css` - stilovi korisničkog interfejsa
+- `app.js` - glavna logika aplikacije i prikaz
 
-## Usage
+## Korištenje
 
-Open `SP2026.html` in a browser to run the app.
+Otvorite `SP2026.html` u pregledniku za pokretanje aplikacije.

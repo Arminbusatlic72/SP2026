@@ -1,6 +1,21 @@
 const STORAGE_KEY = 'worldcup2026_hr_v3';
 const GROUP_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
 const DEFAULT_GROUPS = {
+    A: ['Meksiko', 'Južna Afrika', 'Južna Koreja', 'Češka'],
+    B: ['Kanada', 'Bosna i Hercegovina', 'Katar', 'Švicarska'],
+    C: ['Brazil', 'Maroko', 'Haiti', 'Škotska'],
+    D: ['Sjedinjene Američke Države', 'Paragvaj', 'Australija', 'Turska'],
+    E: ['Njemačka', 'Kurasao', 'Obala Slonovače', 'Ekvador'],
+    F: ['Nizozemska', 'Japan', 'Švedska', 'Tunis'],
+    G: ['Belgija', 'Egipat', 'Iran', 'Novi Zeland'],
+    H: ['Španija', 'Zelenortska Ostrva', 'Saudijska Arabija', 'Urugvaj'],
+    I: ['Francuska', 'Senegal', 'Irak', 'Norveška'],
+    J: ['Argentina', 'Alžir', 'Austrija', 'Jordan'],
+    K: ['Portugal', 'DR Kongo', 'Uzbekistan', 'Kolumbija'],
+    L: ['Engleska', 'Hrvatska', 'Gana', 'Panama']
+};
+
+const ENGLISH_DEFAULT_GROUPS = {
     A: ['Mexico', 'South Africa', 'South Korea', 'Czechia'],
     B: ['Canada', 'Bosnia and Herzegovina', 'Qatar', 'Switzerland'],
     C: ['Brazil', 'Morocco', 'Haiti', 'Scotland'],
@@ -133,7 +148,11 @@ function normalizeScore(value) {
 
 function normalizeTeamName(label, name, index) {
     const trimmed = String(name || '').trim();
-    if (!trimmed || trimmed === LEGACY_DEFAULT_GROUPS[label][index]) {
+    const previousDefaults = [
+        LEGACY_DEFAULT_GROUPS[label]?.[index],
+        ENGLISH_DEFAULT_GROUPS[label]?.[index]
+    ];
+    if (!trimmed || previousDefaults.includes(trimmed)) {
         return DEFAULT_GROUPS[label][index];
     }
     return trimmed;
@@ -203,7 +222,7 @@ function loadState() {
             return;
         }
     } catch (error) {
-        console.error('Failed to load saved state:', error);
+        console.error('Neuspješno učitavanje spremljenog stanja:', error);
     }
 
     state = createInitialState();
@@ -213,7 +232,7 @@ function saveState() {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (error) {
-        console.error('Failed to save state:', error);
+        console.error('Neuspješno spremanje stanja:', error);
     }
 }
 
@@ -491,16 +510,16 @@ function renderGroups() {
                 </h3>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                     ${isEditing ? `
-                        <button class="btn btn-secondary" data-action="save-edit" data-group="${label}">Spremi</button>
+                        <button class="btn btn-secondary" data-action="save-edit" data-group="${label}">Sačuvaj</button>
                         <button class="edit-teams-btn" data-action="cancel-edit" data-group="${label}">Odustani</button>
                     ` : `
-                        <button class="edit-teams-btn" data-action="toggle-edit" data-group="${label}">✎ Uredi momčadi</button>
+                        <button class="edit-teams-btn" data-action="toggle-edit" data-group="${label}">✎ Uredi ekipe</button>
                     `}
                 </div>
             </div>
             ${isEditing ? `
                 <div class="team-edit-panel">
-                    <div style="font-size: 12px; font-weight: 600; color: #60a5fa; margin-bottom: 12px; text-transform: uppercase;">Unesite nazive momčadi</div>
+                    <div style="font-size: 12px; font-weight: 600; color: #60a5fa; margin-bottom: 12px; text-transform: uppercase;">Unesite nazive ekipa</div>
                     <div class="grid grid-2" style="gap: 8px;">
                         ${displayedTeams.map((team, idx) => `
                             <input
@@ -510,7 +529,7 @@ function renderGroups() {
                                 data-group="${label}"
                                 data-team-idx="${idx}"
                                 value="${escapeHtml(team)}"
-                                placeholder="Momčad ${idx + 1}"
+                                placeholder="Ekipa ${idx + 1}"
                             />
                         `).join('')}
                     </div>
@@ -521,7 +540,7 @@ function renderGroups() {
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Momčad</th>
+                            <th>Ekipa</th>
                             <th class="center">U</th>
                             <th class="center">P</th>
                             <th class="center">N</th>
@@ -529,7 +548,7 @@ function renderGroups() {
                             <th class="center">DG</th>
                             <th class="center">PG</th>
                             <th class="center">GR</th>
-                            <th class="center">Bod</th>
+                            <th class="center">Bodovi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -538,7 +557,7 @@ function renderGroups() {
                                 <td class="rank ${rowIndex < 2 ? 'qualified' : ''}">${rowIndex + 1}</td>
                                 <td class="bold">
                                     ${escapeHtml(row.team)}
-                                    ${row.tiebreakerTbd ? '<span class="tiebreaker-note">⚠️ Tiebreaker TBD</span>' : ''}
+                                    ${row.tiebreakerTbd ? '<span class="tiebreaker-note">⚠️ Dodatni kriterij nije riješen</span>' : ''}
                                 </td>
                                 <td class="center text-slate">${row.played}</td>
                                 <td class="center text-green">${row.wins}</td>
@@ -608,7 +627,7 @@ function renderKnockoutMatch(match, stage, index) {
         <div class="${matchClass}">
             <div class="team-row ${winner === match.team1 ? 'winner' : ''}">
                 <span class="team-name ${!match.team1 ? 'tbd' : ''}">
-                    ${escapeHtml(match.team1 || 'TBD')}
+                    ${escapeHtml(match.team1 || 'Nije poznato')}
                     ${match.penaltyWinner === match.team1 ? '<span class="penalty-badge">P</span>' : ''}
                 </span>
                 <input
@@ -621,14 +640,14 @@ function renderKnockoutMatch(match, stage, index) {
                     data-team="1"
                     value="${match.score1 !== null ? match.score1 : ''}"
                     ${!hasTeams ? 'disabled' : ''}
-                    aria-label="Rezultat za ${escapeHtml(match.team1 || 'TBD')} protiv ${escapeHtml(match.team2 || 'TBD')}"
+                    aria-label="Rezultat za ${escapeHtml(match.team1 || 'nije poznato')} protiv ${escapeHtml(match.team2 || 'nije poznato')}"
                     placeholder="-"
                 />
             </div>
             <div class="divider"></div>
             <div class="team-row ${winner === match.team2 ? 'winner' : ''}">
                 <span class="team-name ${!match.team2 ? 'tbd' : ''}">
-                    ${escapeHtml(match.team2 || 'TBD')}
+                    ${escapeHtml(match.team2 || 'Nije poznato')}
                     ${match.penaltyWinner === match.team2 ? '<span class="penalty-badge">P</span>' : ''}
                 </span>
                 <input
@@ -641,7 +660,7 @@ function renderKnockoutMatch(match, stage, index) {
                     data-team="2"
                     value="${match.score2 !== null ? match.score2 : ''}"
                     ${!hasTeams ? 'disabled' : ''}
-                    aria-label="Rezultat za ${escapeHtml(match.team2 || 'TBD')} protiv ${escapeHtml(match.team1 || 'TBD')}"
+                    aria-label="Rezultat za ${escapeHtml(match.team2 || 'nije poznato')} protiv ${escapeHtml(match.team1 || 'nije poznato')}"
                     placeholder="-"
                 />
             </div>
@@ -682,7 +701,7 @@ function renderBestThirdPlaces() {
             <div class="card-header">
                 <h2 class="card-title">
                     <span class="badge">3</span>
-                    Najbolje treceplasirane momcadi
+                    Najbolje trećeplasirane ekipe
                 </h2>
             </div>
             <div class="table-wrapper">
@@ -691,13 +710,13 @@ function renderBestThirdPlaces() {
                         <tr>
                             <th>#</th>
                             <th>Grupa</th>
-                            <th>Momcad</th>
+                            <th>Ekipa</th>
                             <th class="center">U</th>
-                            <th class="center">Bod</th>
+                            <th class="center">Bodovi</th>
                             <th class="center">GR</th>
                             <th class="center">DG</th>
-                            <th class="center">Fair play</th>
-                            <th class="center">FIFA ranking</th>
+                            <th class="center">Fer-plej</th>
+                            <th class="center">FIFA rang</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -716,7 +735,7 @@ function renderBestThirdPlaces() {
                                     <td class="center">${row.goalsFor}</td>
                                     <td class="center">${row.fairPlay}</td>
                                     <td class="center">${row.fifaRanking}</td>
-                                    <td>${pending ? 'Ceka rezultate' : qualified ? 'Prolazi' : 'Ispada'}</td>
+                                    <td>${pending ? 'Čeka rezultate' : qualified ? 'Prolazi' : 'Ispada'}</td>
                                 </tr>
                             `;
                         }).join('')}
@@ -745,10 +764,10 @@ function renderTournamentResults() {
         <section class="results-card">
             <h2 class="results-title">Rezultati turnira</h2>
             <div class="results-grid">
-                <div><span class="medal">🥇</span><strong>Champion:</strong> ${escapeHtml(champion)}</div>
-                <div><span class="medal">🥈</span><strong>Runner-up:</strong> ${escapeHtml(runnerUp)}</div>
-                <div><span class="medal">🥉</span><strong>Third place:</strong> ${escapeHtml(bronze)}</div>
-                <div><span class="medal">4.</span><strong>Cetvrto mjesto:</strong> ${escapeHtml(fourth)}</div>
+                <div><span class="medal">🥇</span><strong>Prvak:</strong> ${escapeHtml(champion)}</div>
+                <div><span class="medal">🥈</span><strong>Viceprvak:</strong> ${escapeHtml(runnerUp)}</div>
+                <div><span class="medal">🥉</span><strong>Treće mjesto:</strong> ${escapeHtml(bronze)}</div>
+                <div><span class="medal">4.</span><strong>Četvrto mjesto:</strong> ${escapeHtml(fourth)}</div>
             </div>
         </section>
     `;
@@ -979,45 +998,6 @@ function resetState() {
     init();
 }
 
-function exportState() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'worldcup2026-state.json';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-}
-
-function handleFileImport(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-        try {
-            const parsed = JSON.parse(reader.result);
-            if (!isValidState(parsed)) throw new Error('Invalid format');
-            state = { groups: {}, knockout: normalizeKnockout(parsed.knockout) };
-            GROUP_LABELS.forEach(label => {
-                state.groups[label] = normalizeGroup(label, parsed.groups[label] || {});
-            });
-            Object.keys(editingGroups).forEach(key => delete editingGroups[key]);
-            Object.keys(pendingNames).forEach(key => delete pendingNames[key]);
-            saveState();
-            init();
-            alert('Stanje je uspješno učitano.');
-        } catch (error) {
-            console.error(error);
-            alert('Nevažeći JSON ili format.');
-        }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-}
-
 function attachEventListeners() {
     document.getElementById('groupsContainer').addEventListener('click', handleGroupsContainerClick);
     document.getElementById('groupsContainer').addEventListener('input', handleGroupsContainerInput);
@@ -1036,9 +1016,6 @@ function attachEventListeners() {
         document.getElementById('resetDialog').close();
         resetState();
     });
-    document.getElementById('exportBtn').addEventListener('click', exportState);
-    document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
-    document.getElementById('importFile').addEventListener('change', handleFileImport);
 }
 
 function init() {
